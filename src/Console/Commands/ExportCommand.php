@@ -12,7 +12,7 @@ use Illuminate\Support\Str;
 
 class ExportCommand extends Command
 {
-    protected $signature = 'statecraft:export {file : The YAML file name (without extension)} {format : Export format (json, mermaid, md)} {--path= : Custom path to search for YAML files} {--output= : Output file path}';
+    protected $signature = 'statecraft:export {file : The YAML file name (without extension)} {format : Export format (json, mermaid, md, dot)} {--path= : Custom path to search for YAML files} {--output= : Output file path}';
 
     protected $description = 'Export a YAML state machine definition to different formats';
 
@@ -36,8 +36,8 @@ class ExportCommand extends Command
             return;
         }
 
-        if (! in_array($format, ['json', 'mermaid', 'md'])) {
-            $this->error("Invalid format: {$format}. Supported formats: json, mermaid, md");
+        if (! in_array($format, ['json', 'mermaid', 'md', 'dot'])) {
+            $this->error("Invalid format: {$format}. Supported formats: json, mermaid, md, dot");
 
             return;
         }
@@ -68,6 +68,8 @@ class ExportCommand extends Command
                 return $this->exportToMermaid($definition);
             case 'md':
                 return $this->exportToMarkdown($definition);
+            case 'dot':
+                return $this->exportToDot($definition);
             default:
                 throw new Exception("Unsupported format: {$format}");
         }
@@ -129,6 +131,71 @@ class ExportCommand extends Command
         }
 
         return $mermaid;
+    }
+
+    private function exportToDot(\Grazulex\LaravelStatecraft\Definitions\StateMachineDefinition $definition): string
+    {
+        $transitions = $definition->getTransitions();
+
+        $statesWithOutgoing = [];
+        foreach ($transitions as $transition) {
+            $statesWithOutgoing[(string) $transition['from']] = true;
+        }
+        $finalStates = array_map(strval(...), $definition->getFinalStates());
+
+        $dot = 'digraph '.$this->dotQuote($definition->getName())." {\n";
+        $dot .= "    rankdir=LR;\n";
+        $dot .= '    label='.$this->dotQuote($definition->getName()).";\n";
+        $dot .= "    labelloc=t;\n";
+        $dot .= "    node [shape=box, style=rounded];\n\n";
+
+        // Initial state marker
+        $dot .= "    \"__statecraft_initial__\" [shape=point, label=\"\"];\n";
+        $dot .= '    "__statecraft_initial__" -> '.$this->dotQuote($definition->getInitial()).";\n\n";
+
+        // States (declared final states and states without outgoing transitions get a double border)
+        foreach ($definition->getStates() as $state) {
+            $state = (string) $state;
+            $dot .= '    '.$this->dotQuote($state);
+            if (in_array($state, $finalStates, true) || ! isset($statesWithOutgoing[$state])) {
+                $dot .= ' [peripheries=2]';
+            }
+            $dot .= ";\n";
+        }
+
+        $dot .= "\n";
+
+        // Transitions
+        foreach ($transitions as $transition) {
+            $label = '';
+
+            if (isset($transition['guard'])) {
+                $guard = is_array($transition['guard']) ? (string) json_encode($transition['guard'], JSON_UNESCAPED_SLASHES) : (string) $transition['guard'];
+                $label .= "[{$guard}]";
+            }
+
+            if (isset($transition['action'])) {
+                $label .= $label !== '' ? " / {$transition['action']}" : "/ {$transition['action']}";
+            }
+
+            $dot .= '    '.$this->dotQuote((string) $transition['from']).' -> '.$this->dotQuote((string) $transition['to']);
+            if ($label !== '') {
+                $dot .= ' [label='.$this->dotQuote($label).']';
+            }
+            $dot .= ";\n";
+        }
+
+        return $dot."}\n";
+    }
+
+    /**
+     * Quote a value as a DOT double-quoted string.
+     */
+    private function dotQuote(string $value): string
+    {
+        $escaped = str_replace(['\\', '"', "\r\n", "\n", "\r"], ['\\\\', '\\"', ' ', ' ', ' '], $value);
+
+        return '"'.$escaped.'"';
     }
 
     private function exportToMarkdown(\Grazulex\LaravelStatecraft\Definitions\StateMachineDefinition $definition): string

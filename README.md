@@ -60,7 +60,7 @@ Laravel Statecraft is perfect for:
 - 📋 **YAML Support** - Human-readable state machine definitions
 - 🎨 **Artisan Commands** - CLI tools for state machine management
 - ✅ **Validation** - Comprehensive state machine validation
-- 📈 **Visualization** - Export state machines to Mermaid diagrams
+- 📈 **Visualization** - Export state machines to Mermaid diagrams and Graphviz DOT graphs
 - 🧪 **Test-Friendly** - Built-in testing utilities
 - ⚡ **Performance** - Optimized for speed with caching support
 
