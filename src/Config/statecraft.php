@@ -39,6 +39,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Transition Locking
+    |--------------------------------------------------------------------------
+    |
+    | When enabled, a transition on a saved model runs in a database transaction
+    | that locks the model's row (SELECT ... FOR UPDATE) and checks that its state
+    | has not been changed by another request since the model was loaded. This
+    | prevents two concurrent requests from running the same transition (and its
+    | action) twice, or two different transitions from the same state.
+    |
+    */
+    'lock_transitions' => true,
+
+    /*
+    |--------------------------------------------------------------------------
     | Events
     |--------------------------------------------------------------------------
     |
