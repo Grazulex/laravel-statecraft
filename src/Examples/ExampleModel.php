@@ -16,7 +16,11 @@ class ExampleModel extends Model
 {
     use HasStateHistory, HasStateMachine;
 
-    protected $fillable = ['name', 'state'];
+    /**
+     * The state field is left out on purpose: it must only change through
+     * transitions, so that guards, actions and history always apply.
+     */
+    protected $fillable = ['name'];
 
     protected function getStateMachineDefinitionName(): string
     {

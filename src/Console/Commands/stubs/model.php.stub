@@ -12,9 +12,10 @@ class {{ $className }} extends Model
 {
     use HasStateMachine, HasStateHistory;
 
+    // Keep the state field ({{ $field }}) out of $fillable: it must only change
+    // through transitions, so that guards, actions and history always apply.
     protected $fillable = [
         'name',
-        '{{ $field }}',
         // Add other fillable fields
     ];
 

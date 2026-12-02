@@ -14,7 +14,8 @@ class {{ $className }} implements Guard
      */
     public function check(Model $model, string $from, string $to): bool
     {
-        // TODO: Implement your guard logic here
-        return true;
+        // TODO: Implement your guard logic here.
+        // The transition is refused until this guard is implemented.
+        return false;
     }
 }
