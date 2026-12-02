@@ -22,8 +22,9 @@ trait HasStateMachine
         // Optional transition context given as first argument (e.g. $order->approve(['reason' => '...']))
         $context = isset($parameters[0]) && is_array($parameters[0]) ? $parameters[0] : [];
 
-        // Handle canTransitionTo methods (e.g., canApprove, canReject)
-        if (str_starts_with($method, 'can')) {
+        // Handle canTransitionTo methods (e.g., canApprove, canReject), but not
+        // transition methods that merely start with "can" (e.g., cancel)
+        if (preg_match('/^can[A-Z]/', $method) === 1) {
             $state = $this->methodToState(mb_substr($method, 3));
 
             return $manager->canTransition($this, $state, $context);

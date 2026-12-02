@@ -150,6 +150,17 @@ $order->transition('pay'); // Moves to 'paid' state
 echo $order->currentState(); // 'paid'
 ```
 
+### 5. Keep Transitions in Charge of the State
+
+- Leave the state field out of `$fillable` (and do not use `$guarded = []` on these models): a field that
+  can be mass assigned lets `Order::create($request->all())` or `$order->update($request->all())` set any
+  state directly, without guards, actions or history.
+- A transition on a saved model locks its row and checks that its state has not changed since the model was
+  loaded; a stale copy throws `InvalidTransitionException` instead of running the transition (and its action)
+  a second time. Set `statecraft.lock_transitions` to `false` to turn this off.
+- The context passed to `transition()` is stored as-is in the history table (`metadata`) and in the
+  events: pass only what you want to keep (no passwords, tokens or full request payloads).
+
 ## 📚 Complete Documentation
 
 Our comprehensive documentation is available in the GitHub Wiki:

@@ -97,46 +97,16 @@ final class StateMachineManager
      */
     public function transition(Model $model, string $to, array $context = []): void
     {
-        $currentState = $this->getCurrentState($model);
+        if ($model->exists && config('statecraft.lock_transitions', true)) {
+            $model->getConnection()->transaction(function () use ($model, $to, $context): void {
+                $this->lockCurrentState($model);
+                $this->performTransition($model, $to, $context);
+            });
 
-        if (! $this->canTransition($model, $to, $context)) {
-            throw new InvalidTransitionException("Transition from {$currentState} to {$to} is not allowed");
+            return;
         }
 
-        $transition = $this->definition->getTransition($currentState, $to);
-
-        // Fire transitioning event
-        if (config('statecraft.events.enabled', true)) {
-            $guardForEvent = is_array($transition['guard']) ? json_encode($transition['guard']) : $transition['guard'];
-            Event::dispatch(new StateTransitioning($model, $currentState, $to, $guardForEvent, $transition['action'], $context));
-        }
-
-        // Execute action if defined
-        if ($transition['action']) {
-            $action = $this->resolveAction($transition['action']);
-
-            if ($action instanceof ContextAwareAction) {
-                $action->execute($model, $currentState, $to, $context);
-            } else {
-                $action->execute($model, $currentState, $to);
-            }
-        }
-
-        // Update the model state
-        $model->setAttribute($this->definition->getField(), $to);
-        $model->save();
-
-        // Record state transition history
-        if (method_exists($model, 'recordStateTransition')) {
-            $guardForHistory = is_array($transition['guard']) ? json_encode($transition['guard']) : $transition['guard'];
-            $model->recordStateTransition($currentState, $to, $guardForHistory, $transition['action'], $context);
-        }
-
-        // Fire transitioned event
-        if (config('statecraft.events.enabled', true)) {
-            $guardForEvent = is_array($transition['guard']) ? json_encode($transition['guard']) : $transition['guard'];
-            Event::dispatch(new StateTransitioned($model, $currentState, $to, $guardForEvent, $transition['action'], $context));
-        }
+        $this->performTransition($model, $to, $context);
     }
 
     /**
@@ -184,6 +154,86 @@ final class StateMachineManager
     public function getDefinition(): StateMachineDefinition
     {
         return $this->definition;
+    }
+
+    /**
+     * Run the transition: check it, execute its action, save the new state,
+     * record the history and fire the events.
+     *
+     * @param  array<string, mixed>  $context
+     */
+    private function performTransition(Model $model, string $to, array $context): void
+    {
+        $currentState = $this->getCurrentState($model);
+
+        if (! $this->canTransition($model, $to, $context)) {
+            throw new InvalidTransitionException("Transition from {$currentState} to {$to} is not allowed");
+        }
+
+        $transition = $this->definition->getTransition($currentState, $to);
+
+        // Fire transitioning event
+        if (config('statecraft.events.enabled', true)) {
+            $guardForEvent = is_array($transition['guard']) ? json_encode($transition['guard']) : $transition['guard'];
+            Event::dispatch(new StateTransitioning($model, $currentState, $to, $guardForEvent, $transition['action'], $context));
+        }
+
+        // Execute action if defined
+        if ($transition['action']) {
+            $action = $this->resolveAction($transition['action']);
+
+            if ($action instanceof ContextAwareAction) {
+                $action->execute($model, $currentState, $to, $context);
+            } else {
+                $action->execute($model, $currentState, $to);
+            }
+        }
+
+        // Update the model state
+        $model->setAttribute($this->definition->getField(), $to);
+        $model->save();
+
+        // Record state transition history
+        if (method_exists($model, 'recordStateTransition')) {
+            $guardForHistory = is_array($transition['guard']) ? json_encode($transition['guard']) : $transition['guard'];
+            $model->recordStateTransition($currentState, $to, $guardForHistory, $transition['action'], $context);
+        }
+
+        // Fire transitioned event
+        if (config('statecraft.events.enabled', true)) {
+            $guardForEvent = is_array($transition['guard']) ? json_encode($transition['guard']) : $transition['guard'];
+            Event::dispatch(new StateTransitioned($model, $currentState, $to, $guardForEvent, $transition['action'], $context));
+        }
+    }
+
+    /**
+     * Lock the database row of the model and make sure its state has not been
+     * changed by someone else since the model was loaded.
+     *
+     * Without this, two requests holding the same record could both run a
+     * transition from the same state (and its action) before either one saves.
+     */
+    private function lockCurrentState(Model $model): void
+    {
+        $field = $this->definition->getField();
+
+        $stored = $model->newQueryWithoutScopes()
+            ->whereKey($model->getKey())
+            ->lockForUpdate()
+            ->value($field);
+
+        $loaded = $model->getRawOriginal($field);
+
+        if ($stored === $loaded || ($stored !== null && $loaded !== null && (string) $stored === (string) $loaded)) {
+            return;
+        }
+
+        $expected = $loaded === null ? 'null' : "'{$loaded}'";
+        $found = $stored === null ? 'null' : "'{$stored}'";
+
+        throw new InvalidTransitionException(
+            "The state of this record changed since it was loaded (expected {$expected}, found {$found}). Reload the record and try again."
+        );
     }
 
     /**

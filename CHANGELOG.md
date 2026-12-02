@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v1.10.0] - 2026-12-02
+
+### Security
+
+- Transitions on saved models run in a database transaction that locks the row and checks the state is unchanged since load, so concurrent requests can no longer run the same transition (and its action) twice. A stale copy throws `InvalidTransitionException`. New option `statecraft.lock_transitions` (default `true`).
+- `statecraft:generate` refuses invalid class names, generates guards that return `false` until written, and no longer puts the state field in `$fillable`.
+
+### Fixed
+
+- `cancel()` runs the transition to `cancelled`.
+
+### Changed
+
+- `ExampleModel::$fillable` no longer contains `state`; the README explains how to keep the state field under the state machine.
+
 ## [v1.5.1] - 2026-11-02
 
 ### Changed

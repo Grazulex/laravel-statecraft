@@ -35,7 +35,7 @@ describe('ExampleModel', function () {
     test('ExampleModel has correct fillable attributes', function () {
         $model = new ExampleModel();
         expect($model->getFillable())->toContain('name');
-        expect($model->getFillable())->toContain('state');
+        expect($model->getFillable())->not->toContain('state');
     });
 
     test('ExampleModel can be instantiated', function () {
