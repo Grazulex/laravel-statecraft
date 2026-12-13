@@ -105,7 +105,10 @@ it('MakeStateMachineCommand shows error when file already exists', function () {
 
     $this->artisan('statecraft:make', [
         'name' => 'TestWorkflow',
-    ])->expectsOutput('State machine test_workflow.yaml already exists!');
+    ])->expectsOutput('State machine test_workflow.yaml already exists!')->run();
+
+    // The existing file must be left untouched
+    expect(File::get($tempDir.'/test_workflow.yaml'))->toBe('existing content');
 });
 
 it('GenerateCommand exists and has correct signature', function () {
