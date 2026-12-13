@@ -114,11 +114,11 @@ class ExportCommand extends Command
             }
 
             if (isset($transition['action'])) {
-                $label .= $label !== '' && $label !== '0' ? " / {$transition['action']}" : "[{$transition['action']}]";
+                $label .= $label !== '' ? " / {$transition['action']}" : "[{$transition['action']}]";
             }
 
             $mermaid .= "    {$from} --> {$to}";
-            if ($label !== '' && $label !== '0') {
+            if ($label !== '') {
                 $mermaid .= " : {$label}";
             }
             $mermaid .= "\n";
