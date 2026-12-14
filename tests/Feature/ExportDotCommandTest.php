@@ -106,6 +106,9 @@ describe('statecraft:export dot', function () {
             'file' => 'order-workflow',
             'format' => 'svg',
             '--path' => $this->exportPath,
-        ])->expectsOutputToContain('Supported formats: json, mermaid, md, dot');
+        ])->expectsOutputToContain('Supported formats: json, mermaid, md, dot')->run();
+
+        // Nothing is exported for an unsupported format
+        expect(File::files($this->exportPath))->toHaveCount(1);
     });
 });
